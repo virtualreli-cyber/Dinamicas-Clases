@@ -84,6 +84,7 @@ export interface LetrasRound {
   category: string;
   word: string;
   clue: string;
+  sampleSubwords?: string[];
   explanation: string;
   citation?: string;
 }

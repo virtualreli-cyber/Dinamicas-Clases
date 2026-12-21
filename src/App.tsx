@@ -363,6 +363,7 @@ const MainStudioApp: React.FC<MainStudioAppProps> = ({ theme, onToggleTheme }) =
             activeTeamIndex={activeTeamIndex}
             onAwardPoints={handleAwardPoints}
             onNextTeam={handleNextTeam}
+            onSelectTeam={setActiveTeamIndex}
             onMarkComplete={() => handleMarkComplete('rosco')}
             onGoToGala={() => handleSelectGame('gala')}
             onSyncTeacher={handleSyncTeacher}

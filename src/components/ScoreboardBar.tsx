@@ -61,7 +61,7 @@ export const ScoreboardBar: React.FC<ScoreboardBarProps> = ({
                             : 'text-slate-700 dark:text-slate-300'
                         }`}
                       >
-                        {team.name}
+                        {team.name.trim() || `Equipo ${idx + 1}`}
                       </span>
                     </div>
                     {isActive && (

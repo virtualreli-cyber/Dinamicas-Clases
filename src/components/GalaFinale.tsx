@@ -116,7 +116,7 @@ export const GalaFinale: React.FC<GalaFinaleProps> = ({
                   <span className="text-4xl">{isFirst ? '🏆' : isSecond ? '🥈' : '🥉'}</span>
                   <span className="mt-2 text-3xl">{team.emoji}</span>
                   <h2 className="font-display mt-2 text-lg font-black text-slate-900 dark:text-white sm:text-xl">
-                    {team.name}
+                    {team.name.trim() || `Equipo ${rank}`}
                   </h2>
                   <p
                     className={`font-mono-num mt-1 text-3xl font-black ${

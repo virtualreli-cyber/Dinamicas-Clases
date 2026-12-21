@@ -59,7 +59,7 @@ export const GAMES_META: GameMeta[] = [
     accent: 'from-purple-500 to-fuchsia-500',
     badge: 'Agilidad',
     description:
-      'Encuentra la palabra navideña en castellano ordenando las fichas revueltas contrarreloj, con pistas y comodín de letra.',
+      'Palabras navideñas largas desordenadas: prueba palabras desde el teclado, suma más puntos cuanto más largas sean y busca el Pleno.',
   },
   {
     id: 'rosco',
@@ -82,14 +82,17 @@ export const TEAM_PRESETS: Array<{ name: string; color: string; emoji: string }>
   { name: 'Ángeles de Nazaret', color: '#10B981', emoji: '🕊️' },
   { name: 'Campanas de Adviento', color: '#A855F7', emoji: '🔔' },
   { name: 'Reyes del Pesebre', color: '#FB923C', emoji: '🎄' },
+  { name: 'Portal de Judea', color: '#14B8A6', emoji: '🕯️' },
+  { name: 'Coro de Belén', color: '#EC4899', emoji: '🎺' },
+  { name: 'Camellos de Oriente', color: '#EAB308', emoji: '🐪' },
+  { name: 'Luces de Nochebuena', color: '#6366F1', emoji: '🎁' },
 ];
 
-export const DEFAULT_TEAMS: Team[] = [
-  { id: 'team-1', name: 'Estrella de Oriente', color: '#F5C542', emoji: '⭐', score: 0 },
-  { id: 'team-2', name: 'Los Pastores de Belén', color: '#38BDF8', emoji: '🐑', score: 0 },
-  { id: 'team-3', name: 'Caravana de Magos', color: '#F43F5E', emoji: '👑', score: 0 },
-  { id: 'team-4', name: 'Ángeles de Nazaret', color: '#10B981', emoji: '🕊️', score: 0 },
-];
+export const DEFAULT_TEAMS: Team[] = TEAM_PRESETS.slice(0, 4).map((preset, idx) => ({
+  id: `team-${idx + 1}`,
+  ...preset,
+  score: 0,
+}));
 
 export const TIEBREAKER_QUESTIONS: TiebreakerQuestion[] = [
   {

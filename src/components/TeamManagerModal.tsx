@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Plus, RotateCcw, Trash2, Users, X } from 'lucide-react';
 import type { Team } from '../types';
 import { TEAM_PRESETS } from '../data/gamesMeta';
@@ -12,8 +12,19 @@ interface TeamManagerModalProps {
   onResetAll: () => void;
 }
 
-const EMOJI_OPTIONS = ['⭐', '🐑', '👑', '🕊️', '🔔', '🎄', '🕯️', '🎺', '🐪', '🎁'];
-const COLOR_OPTIONS = ['#F5C542', '#38BDF8', '#F43F5E', '#10B981', '#A855F7', '#FB923C'];
+const EMOJI_OPTIONS = ['⭐', '🐑', '👑', '🕊️', '🔔', '🎄', '🕯️', '🎺', '🐪', '🎁', '❄️', '✨'];
+const COLOR_OPTIONS = [
+  '#F5C542',
+  '#38BDF8',
+  '#F43F5E',
+  '#10B981',
+  '#A855F7',
+  '#FB923C',
+  '#14B8A6',
+  '#EC4899',
+  '#EAB308',
+  '#6366F1',
+];
 
 export const TeamManagerModal: React.FC<TeamManagerModalProps> = ({
   open,
@@ -23,6 +34,22 @@ export const TeamManagerModal: React.FC<TeamManagerModalProps> = ({
   onResetScores,
   onResetAll,
 }) => {
+  const listEndRef = useRef<HTMLDivElement | null>(null);
+  const lastAddedIdRef = useRef<string | null>(null);
+  const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+
+  useEffect(() => {
+    if (lastAddedIdRef.current) {
+      const id = lastAddedIdRef.current;
+      lastAddedIdRef.current = null;
+      listEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      const el = inputRefs.current[id];
+      if (el && el.value === '') {
+        el.focus();
+      }
+    }
+  }, [teams.length]);
+
   if (!open) return null;
 
   const handleRename = (id: string, name: string) => {
@@ -47,16 +74,35 @@ export const TeamManagerModal: React.FC<TeamManagerModalProps> = ({
   };
 
   const handleAddTeam = () => {
-    if (teams.length >= 6) return;
-    const preset = TEAM_PRESETS[teams.length % TEAM_PRESETS.length];
-    const newTeam: Team = {
-      id: `team-${Date.now()}`,
-      name: preset.name,
-      color: COLOR_OPTIONS[teams.length % COLOR_OPTIONS.length],
-      emoji: preset.emoji,
-      score: 0,
-    };
-    onUpdateTeams([...teams, newTeam]);
+    const newId = `team-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    lastAddedIdRef.current = newId;
+
+    if (teams.length < TEAM_PRESETS.length) {
+      // Pick the first predefined team not already used, or by index up to 10
+      const existingNames = new Set(teams.map((t) => t.name.trim().toLowerCase()));
+      const unusedPreset =
+        TEAM_PRESETS.find((p) => !existingNames.has(p.name.toLowerCase())) ??
+        TEAM_PRESETS[teams.length];
+      const newTeam: Team = {
+        id: newId,
+        name: unusedPreset.name,
+        color: unusedPreset.color,
+        emoji: unusedPreset.emoji,
+        score: 0,
+      };
+      onUpdateTeams([...teams, newTeam]);
+    } else {
+      // Beyond 10 predefined teams: add blank custom team for teacher to name
+      const idx = teams.length;
+      const newTeam: Team = {
+        id: newId,
+        name: '',
+        color: COLOR_OPTIONS[idx % COLOR_OPTIONS.length],
+        emoji: EMOJI_OPTIONS[idx % EMOJI_OPTIONS.length],
+        score: 0,
+      };
+      onUpdateTeams([...teams, newTeam]);
+    }
   };
 
   const handleRemoveTeam = (id: string) => {
@@ -66,18 +112,19 @@ export const TeamManagerModal: React.FC<TeamManagerModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-      <div className="studio-card gold-border w-full max-w-2xl rounded-3xl p-6">
-        <div className="mb-5 flex items-center justify-between">
+      <div className="studio-card gold-border flex max-h-[90vh] w-full max-w-2xl flex-col rounded-3xl p-6">
+        <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-400/20 dark:text-amber-300">
               <Users className="h-5 w-5" />
             </div>
             <div>
               <h2 className="font-display text-xl font-extrabold text-slate-900 dark:text-white">
-                Equipos en Plató
+                Equipos en Plató ({teams.length})
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Configura entre 2 y 6 equipos. Haz clic en el icono para cambiarlo.
+                Sin límite de equipos: los 10 primeros vienen predefinidos y a partir del 11.º los
+                nombras tú.
               </p>
             </div>
           </div>
@@ -89,15 +136,18 @@ export const TeamManagerModal: React.FC<TeamManagerModalProps> = ({
           </button>
         </div>
 
-        <div className="space-y-3">
-          {teams.map((team) => (
+        <div className="flex-1 space-y-2.5 overflow-y-auto pr-1">
+          {teams.map((team, idx) => (
             <div
               key={team.id}
-              className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-slate-950/60"
+              className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-2.5 dark:border-white/10 dark:bg-slate-950/60"
             >
+              <span className="font-mono-num w-6 text-center text-xs font-extrabold text-slate-400">
+                {idx + 1}
+              </span>
               <button
                 onClick={() => handleCycleEmoji(team.id)}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-2xl transition hover:scale-105 cursor-pointer"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xl transition hover:scale-105 cursor-pointer"
                 style={{
                   backgroundColor: `${team.color}22`,
                   border: `1px solid ${team.color}66`,
@@ -108,11 +158,14 @@ export const TeamManagerModal: React.FC<TeamManagerModalProps> = ({
               </button>
 
               <input
+                ref={(el) => {
+                  inputRefs.current[team.id] = el;
+                }}
                 type="text"
                 value={team.name}
                 onChange={(e) => handleRename(team.id, e.target.value)}
                 className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-900 outline-none focus:border-amber-500 dark:border-white/10 dark:bg-slate-900/90 dark:text-white dark:focus:border-amber-400"
-                placeholder="Nombre del equipo"
+                placeholder={`Escribe el nombre del equipo ${idx + 1}…`}
               />
 
               <div className="flex items-center gap-1.5">
@@ -121,7 +174,7 @@ export const TeamManagerModal: React.FC<TeamManagerModalProps> = ({
                   type="number"
                   value={team.score}
                   onChange={(e) => handleScoreChange(team.id, e.target.value)}
-                  className="font-mono-num w-24 rounded-xl border border-slate-200 bg-white px-3 py-2 text-right text-sm font-extrabold text-amber-700 outline-none focus:border-amber-500 dark:border-white/10 dark:bg-slate-900/90 dark:text-amber-300 dark:focus:border-amber-400"
+                  className="font-mono-num w-22 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-right text-sm font-extrabold text-amber-700 outline-none focus:border-amber-500 dark:border-white/10 dark:bg-slate-900/90 dark:text-amber-300 dark:focus:border-amber-400"
                 />
               </div>
 
@@ -135,16 +188,18 @@ export const TeamManagerModal: React.FC<TeamManagerModalProps> = ({
               </button>
             </div>
           ))}
+          <div ref={listEndRef} />
         </div>
 
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5 dark:border-white/10">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 dark:border-white/10">
           <button
             onClick={handleAddTeam}
-            disabled={teams.length >= 6}
-            className="flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-sm font-bold text-emerald-800 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-emerald-400/30 dark:bg-emerald-500/15 dark:text-emerald-200 dark:hover:bg-emerald-500/25 cursor-pointer"
+            className="flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-sm font-bold text-emerald-800 transition hover:bg-emerald-100 dark:border-emerald-400/30 dark:bg-emerald-500/15 dark:text-emerald-200 dark:hover:bg-emerald-500/25 cursor-pointer"
           >
             <Plus className="h-4 w-4" />
-            Añadir equipo ({teams.length}/6)
+            {teams.length < TEAM_PRESETS.length
+              ? `Añadir equipo (${teams.length}/${TEAM_PRESETS.length} predefinidos)`
+              : `Añadir equipo libre (${teams.length + 1}.º)`}
           </button>
 
           <div className="flex flex-wrap items-center gap-2">
