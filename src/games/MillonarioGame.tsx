@@ -7,15 +7,18 @@ import {
   Crown,
   Percent,
   RotateCcw,
+  Shuffle,
   Users,
   XCircle,
 } from 'lucide-react';
-import { MILLONARIO_QUESTIONS } from '../data/millonario';
-import type { MillonarioTier, TeacherActionDescriptor, TeacherSyncState, Team } from '../types';
+import type { MillonarioQuestion, MillonarioTier, TeacherActionDescriptor, TeacherSyncState, Team } from '../types';
 import { audio } from '../utils/audio';
+import { shuffleMillonarioQuestions } from '../utils/shuffle';
 import { LearningPill } from '../components/LearningPill';
 
 interface MillonarioGameProps {
+  questions: MillonarioQuestion[];
+  gameTitle: string;
   teams: Team[];
   activeTeamIndex: number;
   onAwardPoints: (teamId: string, points: number) => void;
@@ -50,6 +53,8 @@ const TIER_META: Record<MillonarioTier, { label: string; pts: number; badge: str
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const;
 
 export const MillonarioGame: React.FC<MillonarioGameProps> = ({
+  questions: sourceQuestions,
+  gameTitle,
   teams,
   activeTeamIndex,
   onAwardPoints,
@@ -59,6 +64,9 @@ export const MillonarioGame: React.FC<MillonarioGameProps> = ({
   onSyncTeacher,
   registerCommandHandler,
 }) => {
+  const [shuffledQuestions, setShuffledQuestions] = useState<MillonarioQuestion[]>(() =>
+    shuffleMillonarioQuestions(sourceQuestions)
+  );
   const [questionIdx, setQuestionIdx] = useState(0);
   const [lockedIdx, setLockedIdx] = useState<number | null>(null);
   const [revealed, setRevealed] = useState(false);
@@ -71,7 +79,7 @@ export const MillonarioGame: React.FC<MillonarioGameProps> = ({
   const [usedBible, setUsedBible] = useState(false);
   const [usedPublic, setUsedPublic] = useState(false);
 
-  const q = MILLONARIO_QUESTIONS[questionIdx];
+  const q = shuffledQuestions[questionIdx] ?? shuffledQuestions[0];
   const tier = TIER_META[q.tier];
   const activeTeam = teams[activeTeamIndex] ?? teams[0];
 
@@ -83,6 +91,12 @@ export const MillonarioGame: React.FC<MillonarioGameProps> = ({
     setShowBibleHint(false);
     setPublicCountdown(null);
   }, []);
+
+  const handleReshuffleAll = () => {
+    audio.coinMove();
+    setShuffledQuestions(shuffleMillonarioQuestions(sourceQuestions));
+    loadQuestion(0);
+  };
 
   // Public lifeline countdown
   useEffect(() => {
@@ -159,20 +173,25 @@ export const MillonarioGame: React.FC<MillonarioGameProps> = ({
   const handleNextQuestion = useCallback(() => {
     audio.click();
     onNextTeam();
-    loadQuestion((questionIdx + 1) % MILLONARIO_QUESTIONS.length);
-  }, [onNextTeam, loadQuestion, questionIdx]);
+    if (questionIdx + 1 < shuffledQuestions.length) {
+      loadQuestion(questionIdx + 1);
+    } else {
+      setShuffledQuestions(shuffleMillonarioQuestions(sourceQuestions));
+      loadQuestion(0);
+    }
+  }, [onNextTeam, loadQuestion, questionIdx, shuffledQuestions.length, sourceQuestions]);
 
   // Sync to Teacher Screen
   useEffect(() => {
     const actions: TeacherActionDescriptor[] = [
       { id: 'confirm', label: 'Confirmar respuesta marcada', tone: 'emerald' },
-      { id: 'bible', label: 'Activar pista bíblica', tone: 'sky' },
+      { id: 'bible', label: 'Activar pista', tone: 'sky' },
       { id: 'nextQ', label: 'Siguiente pregunta + Turno', tone: 'amber' },
     ];
     onSyncTeacher({
       gameId: 'millonario',
-      gameTitle: 'Prueba 3 · ¿Quién quiere ser Rey Mago?',
-      roundLabel: `Pregunta ${questionIdx + 1}/${MILLONARIO_QUESTIONS.length} · ${tier.label} (${q.points} pts)`,
+      gameTitle: `Prueba 3 · ${gameTitle}`,
+      roundLabel: `Pregunta ${questionIdx + 1}/${shuffledQuestions.length} · ${tier.label} (${q.points} pts)`,
       activeTeamName: `${activeTeam.emoji} ${activeTeam.name}`,
       prompt: q.question,
       secretAnswer: `${OPTION_LETTERS[q.correctIndex]}: ${q.options[q.correctIndex]}`,
@@ -205,12 +224,20 @@ export const MillonarioGame: React.FC<MillonarioGameProps> = ({
             </span>
           </div>
           <h1 className="font-display mt-1 text-2xl font-black text-slate-900 dark:text-white sm:text-3xl">
-            ¿Quién quiere ser Rey Mago?
+            {gameTitle}
           </h1>
         </div>
 
         {/* Lifelines Bar */}
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={handleReshuffleAll}
+            className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-extrabold text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/15 cursor-pointer"
+            title="Barajar preguntas y respuestas A-D"
+          >
+            <Shuffle className="h-3.5 w-3.5" />
+            Barajar
+          </button>
           <button
             onClick={handle5050}
             disabled={used5050 || revealed}
@@ -273,7 +300,7 @@ export const MillonarioGame: React.FC<MillonarioGameProps> = ({
                 </strong>
               </span>
               <span className="font-mono-num text-sm font-black text-amber-700 dark:text-amber-300">
-                PREGUNTA {questionIdx + 1} / {MILLONARIO_QUESTIONS.length}
+                PREGUNTA {questionIdx + 1} / {shuffledQuestions.length}
               </span>
             </div>
 
@@ -425,9 +452,9 @@ export const MillonarioGame: React.FC<MillonarioGameProps> = ({
 
             <div className="mt-4 space-y-4">
               {(['oro', 'incienso', 'mirra'] as MillonarioTier[]).map((t) => {
-                const qs = MILLONARIO_QUESTIONS.map((item, idx) => ({ item, idx })).filter(
-                  (x) => x.item.tier === t
-                );
+                const qs = shuffledQuestions
+                  .map((item, idx) => ({ item, idx }))
+                  .filter((x) => x.item.tier === t);
                 return (
                   <div key={t} className="rounded-2xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-slate-950/50">
                     <div className="mb-2 flex items-center justify-between">

@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   CheckCircle2,
+  GraduationCap,
   Home,
   MonitorPlay,
   Moon,
@@ -10,16 +11,18 @@ import {
   Users,
   Volume2,
   VolumeX,
+  Wine,
 } from 'lucide-react';
-import type { GameId } from '../types';
-import { GAMES_META } from '../data/gamesMeta';
+import type { EditionBundle, GameId } from '../types';
 
 interface StudioHeaderProps {
+  edition: EditionBundle;
   currentGame: GameId;
   completedGames: GameId[];
   muted: boolean;
   theme: 'light' | 'dark';
   onSelectGame: (game: GameId) => void;
+  onChangeEdition: () => void;
   onToggleMute: () => void;
   onToggleTheme: () => void;
   onOpenTeams: () => void;
@@ -27,16 +30,19 @@ interface StudioHeaderProps {
 }
 
 export const StudioHeader: React.FC<StudioHeaderProps> = ({
+  edition,
   currentGame,
   completedGames,
   muted,
   theme,
   onSelectGame,
+  onChangeEdition,
   onToggleMute,
   onToggleTheme,
   onOpenTeams,
   onOpenTeacherView,
 }) => {
+  const isFamilia = edition.id === 'familia';
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 backdrop-blur-md dark:border-white/10 dark:bg-[#070b1e]/90">
       <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-3 px-4 py-2.5">
@@ -51,16 +57,12 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
           </div>
           <div className="leading-tight whitespace-nowrap">
             <div className="flex items-center gap-2">
-              <span className="font-display text-base font-black tracking-wide text-slate-900 dark:text-white sm:text-lg">
-                ESTUDIO BELÉN <span className="text-amber-600 dark:text-amber-400">TV</span>
-              </span>
-              <span className="hidden items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-rose-700 ring-1 ring-rose-300 dark:bg-rose-500/20 dark:text-rose-300 dark:ring-rose-500/40 2xl:inline-flex">
-                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-rose-500 dark:bg-rose-400" />
-                En directo
+              <span className="font-display text-base font-black tracking-wide text-slate-900 dark:text-white">
+                {edition.title}
               </span>
             </div>
             <p className="hidden text-[11px] font-medium text-slate-500 dark:text-slate-400 sm:block">
-              Gran Especial de Navidad · Clase de Religión
+              {edition.subtitle}
             </p>
           </div>
         </button>
@@ -78,14 +80,14 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
             <Home className="h-3.5 w-3.5" />
             Escaleta
           </button>
-          {GAMES_META.map((g) => {
+          {edition.gamesMeta.map((g) => {
             const active = currentGame === g.id;
             const done = completedGames.includes(g.id);
             return (
               <button
                 key={g.id}
                 onClick={() => onSelectGame(g.id)}
-                className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+                className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl px-2 py-1.5 text-xs font-bold transition cursor-pointer ${
                   active
                     ? 'bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 shadow-md shadow-amber-500/25'
                     : 'text-slate-700 hover:bg-white/70 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white'
@@ -94,9 +96,11 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
                 <span className="opacity-70">{g.order}.</span>
                 <span>
                   {g.id === 'millonario'
-                    ? 'Rey Mago'
+                    ? isFamilia
+                      ? 'El Gordo'
+                      : 'Rey Mago'
                     : g.id === 'rosco'
-                      ? 'Pasapalabra'
+                      ? 'Rosco'
                       : g.id === 'atrapa'
                         ? 'Atrapa'
                         : g.id === 'ruleta'
@@ -128,6 +132,18 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
 
         {/* Right utility buttons */}
         <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            onClick={onChangeEdition}
+            className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-2 text-xs font-extrabold transition cursor-pointer ${
+              isFamilia
+                ? 'border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100 dark:border-rose-400/35 dark:bg-rose-500/15 dark:text-rose-200'
+                : 'border-indigo-300 bg-indigo-50 text-indigo-800 hover:bg-indigo-100 dark:border-indigo-400/35 dark:bg-indigo-500/15 dark:text-indigo-200'
+            }`}
+            title="Cambiar entre Edición Clase (Alumnos) y Edición Familia (Adultos)"
+          >
+            {isFamilia ? <Wine className="h-4 w-4" /> : <GraduationCap className="h-4 w-4" />}
+            <span className="hidden sm:inline">{isFamilia ? 'Familia' : 'Clase'}</span>
+          </button>
           <button
             onClick={onOpenTeacherView}
             className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-sky-300 bg-sky-50 px-2.5 py-2 text-xs font-bold text-sky-800 transition hover:bg-sky-100 dark:border-sky-400/30 dark:bg-sky-500/15 dark:text-sky-200 dark:hover:bg-sky-500/25 cursor-pointer"

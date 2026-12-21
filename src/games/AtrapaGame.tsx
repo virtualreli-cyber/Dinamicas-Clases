@@ -9,15 +9,18 @@ import {
   Play,
   Plus,
   RotateCcw,
+  Shuffle,
   Sparkles,
   Unlock,
 } from 'lucide-react';
-import { ATRAPA_ROUNDS } from '../data/atrapa';
-import type { TeacherActionDescriptor, TeacherSyncState, Team } from '../types';
+import type { AtrapaRound, TeacherActionDescriptor, TeacherSyncState, Team } from '../types';
 import { audio } from '../utils/audio';
+import { shuffleAtrapaRounds } from '../utils/shuffle';
 import { LearningPill } from '../components/LearningPill';
 
 interface AtrapaGameProps {
+  rounds: AtrapaRound[];
+  gameTitle: string;
   teams: Team[];
   activeTeamIndex: number;
   onAwardPoints: (teamId: string, points: number) => void;
@@ -34,6 +37,8 @@ const ROUND_TIME = 45;
 const LETTERS = ['A', 'B', 'C', 'D'] as const;
 
 export const AtrapaGame: React.FC<AtrapaGameProps> = ({
+  rounds: sourceRounds,
+  gameTitle,
   teams,
   activeTeamIndex,
   onAwardPoints,
@@ -43,6 +48,9 @@ export const AtrapaGame: React.FC<AtrapaGameProps> = ({
   onSyncTeacher,
   registerCommandHandler,
 }) => {
+  const [shuffledRounds, setShuffledRounds] = useState<AtrapaRound[]>(() =>
+    shuffleAtrapaRounds(sourceRounds)
+  );
   const [roundIdx, setRoundIdx] = useState(0);
   const [bets, setBets] = useState<[number, number, number, number]>([0, 0, 0, 0]);
   const [phase, setPhase] = useState<'betting' | 'dropping' | 'done'>('betting');
@@ -50,7 +58,7 @@ export const AtrapaGame: React.FC<AtrapaGameProps> = ({
   const [timeLeft, setTimeLeft] = useState(ROUND_TIME);
   const [timerRunning, setTimerRunning] = useState(false);
 
-  const round = ATRAPA_ROUNDS[roundIdx];
+  const round = shuffledRounds[roundIdx] ?? shuffledRounds[0];
   const activeTeam = teams[activeTeamIndex] ?? teams[0];
 
   const coinsPlaced = bets.reduce((a, b) => a + b, 0);
@@ -66,6 +74,12 @@ export const AtrapaGame: React.FC<AtrapaGameProps> = ({
     setTimeLeft(ROUND_TIME);
     setTimerRunning(false);
   }, []);
+
+  const handleReshuffleAll = () => {
+    audio.coinMove();
+    setShuffledRounds(shuffleAtrapaRounds(sourceRounds));
+    resetRound(0);
+  };
 
   useEffect(() => {
     if (!timerRunning || phase !== 'betting') return;
@@ -152,8 +166,13 @@ export const AtrapaGame: React.FC<AtrapaGameProps> = ({
   const handleNextRound = useCallback(() => {
     audio.click();
     onNextTeam();
-    resetRound((roundIdx + 1) % ATRAPA_ROUNDS.length);
-  }, [onNextTeam, resetRound, roundIdx]);
+    if (roundIdx + 1 < shuffledRounds.length) {
+      resetRound(roundIdx + 1);
+    } else {
+      setShuffledRounds(shuffleAtrapaRounds(sourceRounds));
+      resetRound(0);
+    }
+  }, [onNextTeam, resetRound, roundIdx, shuffledRounds.length, sourceRounds]);
 
   // Teacher Dual-Screen Sync
   useEffect(() => {
@@ -164,8 +183,8 @@ export const AtrapaGame: React.FC<AtrapaGameProps> = ({
     ];
     onSyncTeacher({
       gameId: 'atrapa',
-      gameTitle: 'Prueba 4 · Atrapa el Tesoro de Oriente',
-      roundLabel: `Ronda ${roundIdx + 1} de ${ATRAPA_ROUNDS.length} · ${round.category}`,
+      gameTitle: `Prueba 4 · ${gameTitle}`,
+      roundLabel: `Ronda ${roundIdx + 1} de ${shuffledRounds.length} · ${round.category}`,
       activeTeamName: `${activeTeam.emoji} ${activeTeam.name}`,
       prompt: round.question,
       secretAnswer: `TRAMPILLA SEGURA → ${LETTERS[round.correctIndex]}: ${round.options[round.correctIndex]}`,
@@ -196,16 +215,24 @@ export const AtrapaGame: React.FC<AtrapaGameProps> = ({
               Prueba 4 · Atrapa un Millón
             </span>
             <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
-              Ronda {roundIdx + 1} de {ATRAPA_ROUNDS.length} · {round.category}
+              Ronda {roundIdx + 1} de {shuffledRounds.length} · {round.category}
             </span>
           </div>
           <h1 className="font-display mt-1 text-2xl font-black text-slate-900 dark:text-white sm:text-3xl">
-            Atrapa el Tesoro de Oriente
+            {gameTitle}
           </h1>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          {ATRAPA_ROUNDS.map((r, i) => (
+          <button
+            onClick={handleReshuffleAll}
+            className="flex h-8 items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 text-xs font-extrabold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-400/35 dark:bg-emerald-500/15 dark:text-emerald-200 cursor-pointer"
+            title="Barajar de nuevo las rondas y trampillas"
+          >
+            <Shuffle className="h-3.5 w-3.5" />
+            Barajar
+          </button>
+          {shuffledRounds.map((r, i) => (
             <button
               key={r.id}
               onClick={() => resetRound(i)}

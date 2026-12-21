@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { DEFAULT_TEAMS } from './data/gamesMeta';
-import type { GameId, TeacherSyncState, Team } from './types';
+import { EDITIONS } from './data/editions';
+import type { EditionId, GameId, TeacherSyncState, Team } from './types';
 import { audio } from './utils/audio';
 import { createStudioChannel } from './utils/broadcast';
+import { EditionSelector } from './components/EditionSelector';
 import { StudioHeader } from './components/StudioHeader';
 import { ScoreboardBar } from './components/ScoreboardBar';
 import { TeamManagerModal } from './components/TeamManagerModal';
@@ -16,25 +17,32 @@ import { AtrapaGame } from './games/AtrapaGame';
 import { LetrasGame } from './games/LetrasGame';
 import { RoscoGame } from './games/RoscoGame';
 
-const STORAGE_TEAMS_KEY = 'belen_tv_teams_v1';
-const STORAGE_DONE_KEY = 'belen_tv_completed_v1';
 const STORAGE_THEME_KEY = 'belen_tv_theme_v1';
 
-function loadSavedTeams(): Team[] {
+function teamsStorageKey(edition: EditionId) {
+  return `belen_tv_${edition}_teams_v1`;
+}
+
+function completedStorageKey(edition: EditionId) {
+  return `belen_tv_${edition}_completed_v1`;
+}
+
+function loadSavedTeams(edition: EditionId): Team[] {
+  const fallback = EDITIONS[edition].defaultTeams;
   try {
-    const raw = localStorage.getItem(STORAGE_TEAMS_KEY);
-    if (!raw) return DEFAULT_TEAMS;
+    const raw = localStorage.getItem(teamsStorageKey(edition));
+    if (!raw) return fallback;
     const parsed = JSON.parse(raw) as Team[];
     if (Array.isArray(parsed) && parsed.length >= 2) return parsed;
-    return DEFAULT_TEAMS;
+    return fallback;
   } catch {
-    return DEFAULT_TEAMS;
+    return fallback;
   }
 }
 
-function loadSavedCompleted(): GameId[] {
+function loadSavedCompleted(edition: EditionId): GameId[] {
   try {
-    const raw = localStorage.getItem(STORAGE_DONE_KEY);
+    const raw = localStorage.getItem(completedStorageKey(edition));
     if (!raw) return [];
     const parsed = JSON.parse(raw) as GameId[];
     return Array.isArray(parsed) ? parsed : [];
@@ -53,8 +61,16 @@ function loadSavedTheme(): 'light' | 'dark' {
   }
 }
 
+function getInitialEditionFromUrl(): EditionId | null {
+  if (typeof window === 'undefined') return null;
+  const param = new URLSearchParams(window.location.search).get('edicion');
+  if (param === 'clase' || param === 'familia') return param;
+  return null;
+}
+
 export const App: React.FC = () => {
   const [theme, setTheme] = useState<'light' | 'dark'>(loadSavedTheme);
+  const [selectedEdition, setSelectedEdition] = useState<EditionId | null>(getInitialEditionFromUrl);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -65,7 +81,6 @@ export const App: React.FC = () => {
     }
   }, [theme]);
 
-  // Sync theme changes across tabs (projector <-> teacher window)
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
       if (e.key === STORAGE_THEME_KEY && (e.newValue === 'light' || e.newValue === 'dark')) {
@@ -81,6 +96,22 @@ export const App: React.FC = () => {
     setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
   }, []);
 
+  const handleSelectEdition = useCallback((ed: EditionId) => {
+    audio.click();
+    setSelectedEdition(ed);
+    const url = new URL(window.location.href);
+    url.searchParams.set('edicion', ed);
+    window.history.replaceState({}, '', url.toString());
+  }, []);
+
+  const handleBackToSelector = useCallback(() => {
+    audio.click();
+    setSelectedEdition(null);
+    const url = new URL(window.location.href);
+    url.searchParams.delete('edicion');
+    window.history.replaceState({}, '', url.toString());
+  }, []);
+
   const isTeacherMode =
     typeof window !== 'undefined' &&
     new URLSearchParams(window.location.search).get('mode') === 'profe';
@@ -89,19 +120,49 @@ export const App: React.FC = () => {
     return <TeacherCompanionView theme={theme} onToggleTheme={handleToggleTheme} />;
   }
 
-  return <MainStudioApp theme={theme} onToggleTheme={handleToggleTheme} />;
+  if (!selectedEdition) {
+    return (
+      <EditionSelector
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
+        onSelectEdition={handleSelectEdition}
+      />
+    );
+  }
+
+  return (
+    <MainStudioApp
+      key={selectedEdition}
+      editionId={selectedEdition}
+      theme={theme}
+      onToggleTheme={handleToggleTheme}
+      onChangeEdition={handleBackToSelector}
+    />
+  );
 };
 
 interface MainStudioAppProps {
+  editionId: EditionId;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
+  onChangeEdition: () => void;
 }
 
-const MainStudioApp: React.FC<MainStudioAppProps> = ({ theme, onToggleTheme }) => {
-  const [teams, setTeams] = useState<Team[]>(loadSavedTeams);
+const MainStudioApp: React.FC<MainStudioAppProps> = ({
+  editionId,
+  theme,
+  onToggleTheme,
+  onChangeEdition,
+}) => {
+  const edition = EDITIONS[editionId];
+
+  const [teams, setTeams] = useState<Team[]>(() => loadSavedTeams(editionId));
   const [activeTeamIndex, setActiveTeamIndex] = useState(0);
   const [currentGame, setCurrentGame] = useState<GameId>('home');
-  const [completedGames, setCompletedGames] = useState<GameId[]>(loadSavedCompleted);
+  const [gameSessionNonce, setGameSessionNonce] = useState(0);
+  const [completedGames, setCompletedGames] = useState<GameId[]>(() =>
+    loadSavedCompleted(editionId)
+  );
   const [muted, setMuted] = useState<boolean>(() => audio.isMuted());
   const [teamsModalOpen, setTeamsModalOpen] = useState(false);
 
@@ -111,19 +172,19 @@ const MainStudioApp: React.FC<MainStudioAppProps> = ({ theme, onToggleTheme }) =
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_TEAMS_KEY, JSON.stringify(teams));
+      localStorage.setItem(teamsStorageKey(editionId), JSON.stringify(teams));
     } catch {
       // ignore
     }
-  }, [teams]);
+  }, [editionId, teams]);
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_DONE_KEY, JSON.stringify(completedGames));
+      localStorage.setItem(completedStorageKey(editionId), JSON.stringify(completedGames));
     } catch {
       // ignore
     }
-  }, [completedGames]);
+  }, [editionId, completedGames]);
 
   useEffect(() => {
     if (activeTeamIndex >= teams.length) {
@@ -148,7 +209,8 @@ const MainStudioApp: React.FC<MainStudioAppProps> = ({ theme, onToggleTheme }) =
     const onKey = (e: KeyboardEvent) => {
       if (
         e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement
+        e.target instanceof HTMLTextAreaElement ||
+        e.target instanceof HTMLSelectElement
       ) {
         return;
       }
@@ -184,6 +246,8 @@ const MainStudioApp: React.FC<MainStudioAppProps> = ({ theme, onToggleTheme }) =
     audio.click();
     commandHandlerRef.current = null;
     setCurrentGame(game);
+    // Increment nonce so entering a game produces a fresh randomized shuffle!
+    setGameSessionNonce((n) => n + 1);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
@@ -206,12 +270,12 @@ const MainStudioApp: React.FC<MainStudioAppProps> = ({ theme, onToggleTheme }) =
         gameId: currentGame,
         gameTitle:
           currentGame === 'home'
-            ? 'Escaleta Principal · Estudio Belén TV'
-            : 'Gala y Podio Final',
+            ? `${edition.badge} · Escaleta Principal`
+            : `${edition.badge} · Gala y Podio Final`,
         roundLabel:
           currentGame === 'home'
             ? 'Esperando elegir prueba en el proyector'
-            : 'Entrega de premios y cierre de clase',
+            : 'Entrega de premios y cierre',
         activeTeamName: `${teams[activeTeamIndex]?.emoji ?? ''} ${teams[activeTeamIndex]?.name ?? ''}`,
         prompt:
           currentGame === 'home'
@@ -219,11 +283,11 @@ const MainStudioApp: React.FC<MainStudioAppProps> = ({ theme, onToggleTheme }) =
             : 'Podio final en pantalla. Puedes lanzar el Desempate Exprés si hay empate.',
         secretAnswer:
           currentGame === 'home'
-            ? 'Modo Escaleta'
+            ? `${edition.title} (${edition.badge})`
             : `Líder actual: ${[...teams].sort((a, b) => b.score - a.score)[0]?.name ?? ''}`,
       });
     }
-  }, [currentGame, teams, activeTeamIndex, handleSyncTeacher]);
+  }, [currentGame, edition.badge, edition.title, teams, activeTeamIndex, handleSyncTeacher]);
 
   const registerCommandHandler = useCallback((handler: (actionId: string) => void) => {
     commandHandlerRef.current = handler;
@@ -240,7 +304,7 @@ const MainStudioApp: React.FC<MainStudioAppProps> = ({ theme, onToggleTheme }) =
   };
 
   const handleResetAll = () => {
-    setTeams(DEFAULT_TEAMS);
+    setTeams(edition.defaultTeams);
     setCompletedGames([]);
     setActiveTeamIndex(0);
     setCurrentGame('home');
@@ -248,14 +312,19 @@ const MainStudioApp: React.FC<MainStudioAppProps> = ({ theme, onToggleTheme }) =
     audio.click();
   };
 
+  const metaById = (id: Exclude<GameId, 'home' | 'gala'>) =>
+    edition.gamesMeta.find((g) => g.id === id)!.title;
+
   return (
     <div className="studio-bg flex min-h-screen flex-col">
       <StudioHeader
+        edition={edition}
         currentGame={currentGame}
         completedGames={completedGames}
         muted={muted}
         theme={theme}
         onSelectGame={handleSelectGame}
+        onChangeEdition={onChangeEdition}
         onToggleMute={handleToggleMute}
         onToggleTheme={onToggleTheme}
         onOpenTeams={() => setTeamsModalOpen(true)}
@@ -284,9 +353,11 @@ const MainStudioApp: React.FC<MainStudioAppProps> = ({ theme, onToggleTheme }) =
       <main className="flex-1 pb-10">
         {currentGame === 'home' && (
           <HomeStage
+            edition={edition}
             completedGames={completedGames}
             teamCount={teams.length}
             onSelectGame={handleSelectGame}
+            onChangeEdition={onChangeEdition}
             onOpenTeams={() => setTeamsModalOpen(true)}
             onOpenTeacherView={handleOpenTeacherView}
           />
@@ -294,6 +365,9 @@ const MainStudioApp: React.FC<MainStudioAppProps> = ({ theme, onToggleTheme }) =
 
         {currentGame === 'boom' && (
           <BoomGame
+            key={`boom-${editionId}-${gameSessionNonce}`}
+            rounds={edition.boomRounds}
+            gameTitle={metaById('boom')}
             teams={teams}
             activeTeamIndex={activeTeamIndex}
             onAwardPoints={handleAwardPoints}
@@ -307,6 +381,9 @@ const MainStudioApp: React.FC<MainStudioAppProps> = ({ theme, onToggleTheme }) =
 
         {currentGame === 'ruleta' && (
           <RuletaGame
+            key={`ruleta-${editionId}-${gameSessionNonce}`}
+            panels={edition.ruletaPanels}
+            gameTitle={metaById('ruleta')}
             teams={teams}
             activeTeamIndex={activeTeamIndex}
             onAwardPoints={handleAwardPoints}
@@ -320,6 +397,9 @@ const MainStudioApp: React.FC<MainStudioAppProps> = ({ theme, onToggleTheme }) =
 
         {currentGame === 'millonario' && (
           <MillonarioGame
+            key={`mil-${editionId}-${gameSessionNonce}`}
+            questions={edition.millonarioQuestions}
+            gameTitle={metaById('millonario')}
             teams={teams}
             activeTeamIndex={activeTeamIndex}
             onAwardPoints={handleAwardPoints}
@@ -333,6 +413,9 @@ const MainStudioApp: React.FC<MainStudioAppProps> = ({ theme, onToggleTheme }) =
 
         {currentGame === 'atrapa' && (
           <AtrapaGame
+            key={`atrapa-${editionId}-${gameSessionNonce}`}
+            rounds={edition.atrapaRounds}
+            gameTitle={metaById('atrapa')}
             teams={teams}
             activeTeamIndex={activeTeamIndex}
             onAwardPoints={handleAwardPoints}
@@ -346,6 +429,9 @@ const MainStudioApp: React.FC<MainStudioAppProps> = ({ theme, onToggleTheme }) =
 
         {currentGame === 'letras' && (
           <LetrasGame
+            key={`letras-${editionId}-${gameSessionNonce}`}
+            rounds={edition.letrasRounds}
+            gameTitle={metaById('letras')}
             teams={teams}
             activeTeamIndex={activeTeamIndex}
             onAwardPoints={handleAwardPoints}
@@ -359,10 +445,11 @@ const MainStudioApp: React.FC<MainStudioAppProps> = ({ theme, onToggleTheme }) =
 
         {currentGame === 'rosco' && (
           <RoscoGame
+            key={`rosco-${editionId}-${gameSessionNonce}`}
+            roscoSets={edition.roscoSets}
+            gameTitle={metaById('rosco')}
             teams={teams}
-            activeTeamIndex={activeTeamIndex}
             onAwardPoints={handleAwardPoints}
-            onNextTeam={handleNextTeam}
             onSelectTeam={setActiveTeamIndex}
             onMarkComplete={() => handleMarkComplete('rosco')}
             onGoToGala={() => handleSelectGame('gala')}
@@ -373,6 +460,8 @@ const MainStudioApp: React.FC<MainStudioAppProps> = ({ theme, onToggleTheme }) =
 
         {currentGame === 'gala' && (
           <GalaFinale
+            key={`gala-${editionId}`}
+            edition={edition}
             teams={teams}
             onAwardPoints={handleAwardPoints}
             onBackHome={() => handleSelectGame('home')}
@@ -383,6 +472,7 @@ const MainStudioApp: React.FC<MainStudioAppProps> = ({ theme, onToggleTheme }) =
       <TeamManagerModal
         open={teamsModalOpen}
         teams={teams}
+        teamPresets={edition.teamPresets}
         onClose={() => setTeamsModalOpen(false)}
         onUpdateTeams={setTeams}
         onResetScores={handleResetScores}

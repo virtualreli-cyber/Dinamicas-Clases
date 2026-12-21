@@ -15,13 +15,14 @@ import {
   Tv,
   Users,
 } from 'lucide-react';
-import type { GameId } from '../types';
-import { GAMES_META } from '../data/gamesMeta';
+import type { EditionBundle, GameId } from '../types';
 
 interface HomeStageProps {
+  edition: EditionBundle;
   completedGames: GameId[];
   teamCount: number;
   onSelectGame: (game: GameId) => void;
+  onChangeEdition: () => void;
   onOpenTeams: () => void;
   onOpenTeacherView: () => void;
 }
@@ -36,14 +37,16 @@ const GAME_ICONS: Record<Exclude<GameId, 'home' | 'gala'>, React.ReactNode> = {
 };
 
 export const HomeStage: React.FC<HomeStageProps> = ({
+  edition,
   completedGames,
   teamCount,
   onSelectGame,
+  onChangeEdition,
   onOpenTeams,
   onOpenTeacherView,
 }) => {
   const nextRecommended =
-    GAMES_META.find((g) => !completedGames.includes(g.id))?.id ?? 'gala';
+    edition.gamesMeta.find((g) => !completedGames.includes(g.id))?.id ?? 'gala';
 
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:py-8">
@@ -54,16 +57,24 @@ export const HomeStage: React.FC<HomeStageProps> = ({
 
         <div className="relative flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
           <div className="max-w-2xl">
-            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-amber-300 bg-amber-100/80 px-3.5 py-1 text-xs font-extrabold uppercase tracking-widest text-amber-800 dark:border-amber-400/35 dark:bg-amber-400/15 dark:text-amber-300">
-              <Tv className="h-3.5 w-3.5" />
-              Especial Navidad · 50–55 minutos de clase
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center gap-2 rounded-full border border-amber-300 bg-amber-100/80 px-3.5 py-1 text-xs font-extrabold uppercase tracking-widest text-amber-800 dark:border-amber-400/35 dark:bg-amber-400/15 dark:text-amber-300">
+                <Tv className="h-3.5 w-3.5" />
+                {edition.heroTag}
+              </div>
+              <button
+                onClick={onChangeEdition}
+                className="rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600 hover:bg-slate-200 dark:border-white/15 dark:bg-white/5 dark:text-slate-300 cursor-pointer"
+              >
+                Cambiar a {edition.id === 'clase' ? '🥂 Edición Familia' : '🎓 Edición Clase'}
+              </button>
             </div>
             <h1 className="font-display text-3xl font-black tracking-tight text-slate-900 dark:text-white sm:text-5xl">
-              ¡Bienvenidos a <span className="gold-text">ESTUDIO BELÉN TV</span>!
+              {edition.heroHeading}
+              <span className="gold-text">{edition.heroAccent}</span>!
             </h1>
             <p className="mt-3 text-base leading-relaxed text-slate-600 dark:text-slate-300 sm:text-lg">
-              Seis pruebas inspiradas en los mejores concursos de la tele para descubrir el
-              verdadero sentido de la Navidad, desmontar mitos sobre Belén y competir por equipos.
+              {edition.heroDescription}
             </p>
           </div>
 
@@ -102,14 +113,14 @@ export const HomeStage: React.FC<HomeStageProps> = ({
         </div>
         <div className="flex items-center gap-2 text-xs font-bold">
           <span className="rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-500/15 dark:text-emerald-300">
-            {completedGames.filter((id) => id !== 'home' && id !== 'gala').length} / {GAMES_META.length} completadas
+            {completedGames.filter((id) => id !== 'home' && id !== 'gala').length} / {edition.gamesMeta.length} completadas
           </span>
         </div>
       </div>
 
       {/* 6 TV Shows Grid (3x2) */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {GAMES_META.map((game) => {
+        {edition.gamesMeta.map((game) => {
           const isDone = completedGames.includes(game.id);
           return (
             <button

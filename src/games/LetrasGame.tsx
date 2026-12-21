@@ -17,12 +17,14 @@ import {
   Trash2,
   XCircle,
 } from 'lucide-react';
-import { LETRAS_ROUNDS } from '../data/letras';
-import type { TeacherActionDescriptor, TeacherSyncState, Team } from '../types';
+import type { LetrasRound, TeacherActionDescriptor, TeacherSyncState, Team } from '../types';
 import { audio } from '../utils/audio';
+import { shuffleArray } from '../utils/shuffle';
 import { LearningPill } from '../components/LearningPill';
 
 interface LetrasGameProps {
+  rounds: LetrasRound[];
+  gameTitle: string;
   teams: Team[];
   activeTeamIndex: number;
   onAwardPoints: (teamId: string, points: number) => void;
@@ -130,6 +132,8 @@ function validateWordAgainstTiles(
 }
 
 export const LetrasGame: React.FC<LetrasGameProps> = ({
+  rounds: sourceRounds,
+  gameTitle,
   teams,
   activeTeamIndex,
   onAwardPoints,
@@ -139,12 +143,15 @@ export const LetrasGame: React.FC<LetrasGameProps> = ({
   onSyncTeacher,
   registerCommandHandler,
 }) => {
+  const [shuffledRounds, setShuffledRounds] = useState<LetrasRound[]>(() =>
+    shuffleArray(sourceRounds)
+  );
   const [roundIdx, setRoundIdx] = useState(0);
-  const round = LETRAS_ROUNDS[roundIdx];
+  const round = shuffledRounds[roundIdx] ?? shuffledRounds[0];
   const cleanTarget = useMemo(() => stripAccents(round.word), [round.word]);
 
   const [tiles, setTiles] = useState<LetterTile[]>(() =>
-    buildScrambledTiles(stripAccents(LETRAS_ROUNDS[0].word))
+    buildScrambledTiles(stripAccents((shuffledRounds[0] ?? sourceRounds[0]).word))
   );
   const [typedWord, setTypedWord] = useState('');
   const [foundWords, setFoundWords] = useState<FoundWordEntry[]>([]);
@@ -168,8 +175,8 @@ export const LetrasGame: React.FC<LetrasGameProps> = ({
     [typedWord, tiles]
   );
 
-  const loadRound = useCallback((idx: number) => {
-    const target = stripAccents(LETRAS_ROUNDS[idx].word);
+  const loadRoundFromList = useCallback((list: LetrasRound[], idx: number) => {
+    const target = stripAccents(list[idx].word);
     setRoundIdx(idx);
     setTiles(buildScrambledTiles(target));
     setTypedWord('');
@@ -183,6 +190,18 @@ export const LetrasGame: React.FC<LetrasGameProps> = ({
     setTimerRunning(false);
     window.setTimeout(() => inputRef.current?.focus(), 60);
   }, []);
+
+  const loadRound = useCallback(
+    (idx: number) => loadRoundFromList(shuffledRounds, idx),
+    [loadRoundFromList, shuffledRounds]
+  );
+
+  const handleReshuffleAll = () => {
+    audio.coinMove();
+    const nextList = shuffleArray(sourceRounds);
+    setShuffledRounds(nextList);
+    loadRoundFromList(nextList, 0);
+  };
 
   // Timer countdown
   useEffect(() => {
@@ -325,8 +344,14 @@ export const LetrasGame: React.FC<LetrasGameProps> = ({
   const handleNextRound = useCallback(() => {
     audio.click();
     onNextTeam();
-    loadRound((roundIdx + 1) % LETRAS_ROUNDS.length);
-  }, [onNextTeam, loadRound, roundIdx]);
+    if (roundIdx + 1 < shuffledRounds.length) {
+      loadRoundFromList(shuffledRounds, roundIdx + 1);
+    } else {
+      const nextList = shuffleArray(sourceRounds);
+      setShuffledRounds(nextList);
+      loadRoundFromList(nextList, 0);
+    }
+  }, [onNextTeam, loadRoundFromList, roundIdx, shuffledRounds, sourceRounds]);
 
   // Teacher Dual-Screen Sync
   useEffect(() => {
@@ -339,8 +364,8 @@ export const LetrasGame: React.FC<LetrasGameProps> = ({
     ];
     onSyncTeacher({
       gameId: 'letras',
-      gameTitle: 'Prueba 5 · Cifras y Letras (Letras de Belén)',
-      roundLabel: `Ronda ${roundIdx + 1}/${LETRAS_ROUNDS.length} · ${round.category} (${cleanTarget.length} letras)`,
+      gameTitle: `Prueba 5 · ${gameTitle}`,
+      roundLabel: `Ronda ${roundIdx + 1}/${shuffledRounds.length} · ${round.category} (${cleanTarget.length} letras)`,
       activeTeamName: `${activeTeam.emoji} ${activeTeamDisplay}`,
       prompt: `Pista de la palabra máxima: ${round.clue}`,
       secretAnswer: `PLENO (${cleanTarget.length} letras): ${round.word.toUpperCase()}`,
@@ -378,17 +403,25 @@ export const LetrasGame: React.FC<LetrasGameProps> = ({
               Prueba 5 · Cifras y Letras (Castellano)
             </span>
             <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
-              Ronda {roundIdx + 1} de {LETRAS_ROUNDS.length} · {cleanTarget.length} letras disponibles
+              Ronda {roundIdx + 1} de {shuffledRounds.length} · {cleanTarget.length} letras disponibles
             </span>
           </div>
           <h1 className="font-display mt-1 text-2xl font-black text-slate-900 dark:text-white sm:text-3xl">
-            Letras de Belén — ¡Forma Palabras Más Largas!
+            {gameTitle} — ¡Forma Palabras Más Largas!
           </h1>
         </div>
 
         {/* Round Picker Pills */}
         <div className="flex flex-wrap items-center gap-1.5">
-          {LETRAS_ROUNDS.map((r, i) => (
+          <button
+            onClick={handleReshuffleAll}
+            className="flex h-8 items-center gap-1 rounded-lg border border-purple-300 bg-purple-50 px-2.5 text-xs font-extrabold text-purple-800 hover:bg-purple-100 dark:border-purple-400/35 dark:bg-purple-500/15 dark:text-purple-200 cursor-pointer"
+            title="Barajar de nuevo todas las palabras largas"
+          >
+            <Shuffle className="h-3.5 w-3.5" />
+            Barajar
+          </button>
+          {shuffledRounds.map((r, i) => (
             <button
               key={r.id}
               onClick={() => loadRound(i)}

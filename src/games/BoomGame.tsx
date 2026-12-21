@@ -12,14 +12,17 @@ import {
   RotateCcw,
   Scissors,
   ShieldCheck,
+  Shuffle,
   Timer,
 } from 'lucide-react';
-import { BOOM_ROUNDS } from '../data/boom';
-import type { BoomWire, TeacherActionDescriptor, TeacherSyncState, Team } from '../types';
+import type { BoomRound, BoomWire, TeacherActionDescriptor, TeacherSyncState, Team } from '../types';
 import { audio } from '../utils/audio';
+import { shuffleBoomRounds } from '../utils/shuffle';
 import { LearningPill } from '../components/LearningPill';
 
 interface BoomGameProps {
+  rounds: BoomRound[];
+  gameTitle: string;
   teams: Team[];
   activeTeamIndex: number;
   onAwardPoints: (teamId: string, points: number) => void;
@@ -67,6 +70,8 @@ const WIRE_STYLES: Record<
 const ROUND_SECONDS = 45;
 
 export const BoomGame: React.FC<BoomGameProps> = ({
+  rounds: sourceRounds,
+  gameTitle,
   teams,
   activeTeamIndex,
   onAwardPoints,
@@ -76,6 +81,9 @@ export const BoomGame: React.FC<BoomGameProps> = ({
   onSyncTeacher,
   registerCommandHandler,
 }) => {
+  const [shuffledRounds, setShuffledRounds] = useState<BoomRound[]>(() =>
+    shuffleBoomRounds(sourceRounds)
+  );
   const [roundIdx, setRoundIdx] = useState(0);
   const [cutWires, setCutWires] = useState<string[]>([]);
   const [status, setStatus] = useState<'playing' | 'defused' | 'exploded'>('playing');
@@ -83,7 +91,7 @@ export const BoomGame: React.FC<BoomGameProps> = ({
   const [timerRunning, setTimerRunning] = useState(false);
   const [showHint, setShowHint] = useState(false);
 
-  const round = BOOM_ROUNDS[roundIdx];
+  const round = shuffledRounds[roundIdx] ?? shuffledRounds[0];
   const activeTeam = teams[activeTeamIndex] ?? teams[0];
   const trapWire = round.wires.find((w) => w.isTrap)!;
 
@@ -95,6 +103,12 @@ export const BoomGame: React.FC<BoomGameProps> = ({
     setTimerRunning(false);
     setShowHint(false);
   }, []);
+
+  const handleReshuffleAll = () => {
+    audio.coinMove();
+    setShuffledRounds(shuffleBoomRounds(sourceRounds));
+    resetRound(0);
+  };
 
   // Countdown timer
   useEffect(() => {
@@ -161,12 +175,13 @@ export const BoomGame: React.FC<BoomGameProps> = ({
   const handleNextRound = useCallback(() => {
     audio.click();
     onNextTeam();
-    if (roundIdx + 1 < BOOM_ROUNDS.length) {
+    if (roundIdx + 1 < shuffledRounds.length) {
       resetRound(roundIdx + 1);
     } else {
+      setShuffledRounds(shuffleBoomRounds(sourceRounds));
       resetRound(0);
     }
-  }, [roundIdx, onNextTeam, resetRound]);
+  }, [roundIdx, shuffledRounds.length, sourceRounds, onNextTeam, resetRound]);
 
   // Teacher Dual-Screen Sync
   useEffect(() => {
@@ -176,8 +191,8 @@ export const BoomGame: React.FC<BoomGameProps> = ({
     ];
     onSyncTeacher({
       gameId: 'boom',
-      gameTitle: 'Prueba 1 · ¡BOOM! de Belén',
-      roundLabel: `Bomba ${roundIdx + 1} de ${BOOM_ROUNDS.length} (${round.category})`,
+      gameTitle: `Prueba 1 · ${gameTitle}`,
+      roundLabel: `Bomba ${roundIdx + 1} de ${shuffledRounds.length} (${round.category})`,
       activeTeamName: `${activeTeam.emoji} ${activeTeam.name}`,
       prompt: round.question,
       secretAnswer: `NO CORTAR (TRAMPA): "${trapWire.label}"`,
@@ -209,17 +224,25 @@ export const BoomGame: React.FC<BoomGameProps> = ({
               Prueba 1 · ¡Boom!
             </span>
             <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
-              Bomba {roundIdx + 1} de {BOOM_ROUNDS.length} · {round.category}
+              Bomba {roundIdx + 1} de {shuffledRounds.length} · {round.category}
             </span>
           </div>
           <h1 className="font-display mt-1 text-2xl font-black text-slate-900 dark:text-white sm:text-3xl">
-            Desactiva la Bomba de Belén
+            {gameTitle}
           </h1>
         </div>
 
         {/* Round Selector Pills */}
         <div className="flex flex-wrap items-center gap-1.5">
-          {BOOM_ROUNDS.map((r, i) => (
+          <button
+            onClick={handleReshuffleAll}
+            className="flex h-8 items-center gap-1 rounded-lg border border-rose-300 bg-rose-50 px-2.5 text-xs font-extrabold text-rose-700 hover:bg-rose-100 dark:border-rose-400/35 dark:bg-rose-500/15 dark:text-rose-200 cursor-pointer"
+            title="Barajar de nuevo todas las bombas y cables"
+          >
+            <Shuffle className="h-3.5 w-3.5" />
+            Barajar
+          </button>
+          {shuffledRounds.map((r, i) => (
             <button
               key={r.id}
               onClick={() => resetRound(i)}

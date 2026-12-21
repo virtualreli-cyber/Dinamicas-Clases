@@ -10,21 +10,24 @@ import {
   Trophy,
   Zap,
 } from 'lucide-react';
-import type { Team } from '../types';
-import { GALA_TAKEAWAYS, TIEBREAKER_QUESTIONS } from '../data/gamesMeta';
+import type { EditionBundle, Team } from '../types';
 import { audio } from '../utils/audio';
+import { shuffleArray } from '../utils/shuffle';
 
 interface GalaFinaleProps {
+  edition: EditionBundle;
   teams: Team[];
   onAwardPoints: (teamId: string, points: number) => void;
   onBackHome: () => void;
 }
 
 export const GalaFinale: React.FC<GalaFinaleProps> = ({
+  edition,
   teams,
   onAwardPoints,
   onBackHome,
 }) => {
+  const [shuffledTb] = useState(() => shuffleArray(edition.tiebreakers));
   const [showTiebreaker, setShowTiebreaker] = useState(false);
   const [tbIdx, setTbIdx] = useState(0);
   const [tbRevealed, setTbRevealed] = useState(false);
@@ -69,7 +72,7 @@ export const GalaFinale: React.FC<GalaFinaleProps> = ({
     launchCelebration();
   }, []);
 
-  const currentTb = TIEBREAKER_QUESTIONS[tbIdx];
+  const currentTb = shuffledTb[tbIdx] ?? shuffledTb[0];
   const podiumOrder = [sortedTeams[1], sortedTeams[0], sortedTeams[2]].filter(Boolean);
 
   return (
@@ -81,7 +84,7 @@ export const GalaFinale: React.FC<GalaFinaleProps> = ({
         <div className="relative">
           <span className="inline-flex items-center gap-2 rounded-full border border-amber-300 bg-amber-100 px-4 py-1 text-xs font-extrabold uppercase tracking-widest text-amber-800 dark:border-amber-400/40 dark:bg-amber-400/15 dark:text-amber-300">
             <Trophy className="h-4 w-4" />
-            Gran Gala de Clausura · Estudio Belén TV
+            Gran Gala de Clausura · {edition.title}
           </span>
 
           <h1 className="font-display mt-3 text-3xl font-black text-slate-900 dark:text-white sm:text-5xl">
@@ -197,7 +200,7 @@ export const GalaFinale: React.FC<GalaFinaleProps> = ({
               </h2>
             </div>
             <div className="flex items-center gap-1.5">
-              {TIEBREAKER_QUESTIONS.map((q, i) => (
+              {shuffledTb.map((q, i) => (
                 <button
                   key={q.id}
                   onClick={() => {
@@ -270,12 +273,12 @@ export const GalaFinale: React.FC<GalaFinaleProps> = ({
         <div className="mb-4 flex items-center gap-2">
           <BookOpen className="h-5 w-5 text-amber-600 dark:text-amber-400" />
           <h2 className="font-display text-xl font-black text-slate-900 dark:text-white">
-            4 claves que nos llevamos hoy sobre la Navidad
+            {edition.galaTakeawaysTitle}
           </h2>
         </div>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {GALA_TAKEAWAYS.map((item, idx) => (
+          {edition.galaTakeaways.map((item, idx) => (
             <div key={idx} className="studio-card rounded-2xl p-5">
               <div className="flex items-center gap-2.5">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-400/20 dark:text-amber-300">

@@ -1,4 +1,29 @@
+export type EditionId = 'clase' | 'familia';
+
 export type GameId = 'home' | 'boom' | 'ruleta' | 'millonario' | 'atrapa' | 'letras' | 'rosco' | 'gala';
+
+export interface EditionBundle {
+  id: EditionId;
+  badge: string;
+  title: string;
+  subtitle: string;
+  heroTag: string;
+  heroHeading: string;
+  heroAccent: string;
+  heroDescription: string;
+  galaTakeawaysTitle: string;
+  teamPresets: Array<{ name: string; color: string; emoji: string }>;
+  defaultTeams: Team[];
+  gamesMeta: GameMeta[];
+  boomRounds: BoomRound[];
+  ruletaPanels: RuletaPanel[];
+  millonarioQuestions: MillonarioQuestion[];
+  atrapaRounds: AtrapaRound[];
+  letrasRounds: LetrasRound[];
+  roscoSets: [RoscoSet, RoscoSet];
+  tiebreakers: TiebreakerQuestion[];
+  galaTakeaways: Array<{ title: string; text: string }>;
+}
 
 export interface Team {
   id: string;

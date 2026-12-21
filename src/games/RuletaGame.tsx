@@ -9,14 +9,17 @@ import {
   Lightbulb,
   RotateCcw,
   Shield,
+  Shuffle,
   Sparkles,
 } from 'lucide-react';
-import { RULETA_PANELS } from '../data/ruleta';
-import type { TeacherActionDescriptor, TeacherSyncState, Team } from '../types';
+import type { RuletaPanel, TeacherActionDescriptor, TeacherSyncState, Team } from '../types';
 import { audio } from '../utils/audio';
+import { shuffleArray } from '../utils/shuffle';
 import { LearningPill } from '../components/LearningPill';
 
 interface RuletaGameProps {
+  panels: RuletaPanel[];
+  gameTitle: string;
   teams: Team[];
   activeTeamIndex: number;
   onAwardPoints: (teamId: string, points: number) => void;
@@ -61,6 +64,8 @@ function normalizeChar(ch: string): string {
 }
 
 export const RuletaGame: React.FC<RuletaGameProps> = ({
+  panels: sourcePanels,
+  gameTitle,
   teams,
   activeTeamIndex,
   onAwardPoints,
@@ -70,6 +75,9 @@ export const RuletaGame: React.FC<RuletaGameProps> = ({
   onSyncTeacher,
   registerCommandHandler,
 }) => {
+  const [shuffledPanels, setShuffledPanels] = useState<RuletaPanel[]>(() =>
+    shuffleArray(sourcePanels)
+  );
   const [panelIdx, setPanelIdx] = useState(0);
   const [guessedLetters, setGuessedLetters] = useState<string[]>([]);
   const [solved, setSolved] = useState(false);
@@ -79,10 +87,10 @@ export const RuletaGame: React.FC<RuletaGameProps> = ({
   const [canPickConsonant, setCanPickConsonant] = useState(false);
   const [roundPot, setRoundPot] = useState(0);
   const [angelShield, setAngelShield] = useState(false);
-  const [statusMsg, setStatusMsg] = useState('¡Gira la Ruleta de la Estrella para empezar!');
+  const [statusMsg, setStatusMsg] = useState('¡Gira la Ruleta para empezar!');
   const [showAnswerProfe, setShowAnswerProfe] = useState(false);
 
-  const panel = RULETA_PANELS[panelIdx];
+  const panel = shuffledPanels[panelIdx] ?? shuffledPanels[0];
   const activeTeam = teams[activeTeamIndex] ?? teams[0];
 
   const resetPanel = useCallback((idx: number) => {
@@ -93,9 +101,15 @@ export const RuletaGame: React.FC<RuletaGameProps> = ({
     setCanPickConsonant(false);
     setRoundPot(0);
     setAngelShield(false);
-    setStatusMsg('¡Gira la Ruleta de la Estrella para empezar!');
+    setStatusMsg('¡Gira la Ruleta para empezar!');
     setShowAnswerProfe(false);
   }, []);
+
+  const handleReshuffleAll = () => {
+    audio.coinMove();
+    setShuffledPanels(shuffleArray(sourcePanels));
+    resetPanel(0);
+  };
 
   // Split phrase into rows of words that fit nicely on projector
   const phraseWords = useMemo(() => panel.phrase.split(' '), [panel.phrase]);
@@ -286,8 +300,13 @@ export const RuletaGame: React.FC<RuletaGameProps> = ({
   const handleNextPanel = useCallback(() => {
     audio.click();
     onNextTeam();
-    resetPanel((panelIdx + 1) % RULETA_PANELS.length);
-  }, [onNextTeam, resetPanel, panelIdx]);
+    if (panelIdx + 1 < shuffledPanels.length) {
+      resetPanel(panelIdx + 1);
+    } else {
+      setShuffledPanels(shuffleArray(sourcePanels));
+      resetPanel(0);
+    }
+  }, [onNextTeam, resetPanel, panelIdx, shuffledPanels.length, sourcePanels]);
 
   // Teacher sync
   useEffect(() => {
@@ -299,8 +318,8 @@ export const RuletaGame: React.FC<RuletaGameProps> = ({
     ];
     onSyncTeacher({
       gameId: 'ruleta',
-      gameTitle: 'Prueba 2 · La Ruleta de la Estrella',
-      roundLabel: `Panel ${panelIdx + 1} de ${RULETA_PANELS.length} · ${panel.category}`,
+      gameTitle: `Prueba 2 · ${gameTitle}`,
+      roundLabel: `Panel ${panelIdx + 1} de ${shuffledPanels.length} · ${panel.category}`,
       activeTeamName: `${activeTeam.emoji} ${activeTeam.name}`,
       prompt: `Pista: ${panel.hint}`,
       secretAnswer: panel.phrase,
@@ -330,16 +349,24 @@ export const RuletaGame: React.FC<RuletaGameProps> = ({
               Prueba 2 · La Ruleta de la Suerte
             </span>
             <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
-              Panel {panelIdx + 1} de {RULETA_PANELS.length}
+              Panel {panelIdx + 1} de {shuffledPanels.length}
             </span>
           </div>
           <h1 className="font-display mt-1 text-2xl font-black text-slate-900 dark:text-white sm:text-3xl">
-            La Ruleta de la Estrella
+            {gameTitle}
           </h1>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          {RULETA_PANELS.map((p, i) => (
+          <button
+            onClick={handleReshuffleAll}
+            className="flex h-8 items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 text-xs font-extrabold text-amber-800 hover:bg-amber-100 dark:border-amber-400/35 dark:bg-amber-400/15 dark:text-amber-200 cursor-pointer"
+            title="Barajar de nuevo todos los paneles"
+          >
+            <Shuffle className="h-3.5 w-3.5" />
+            Barajar
+          </button>
+          {shuffledPanels.map((p, i) => (
             <button
               key={p.id}
               onClick={() => resetPanel(i)}

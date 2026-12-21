@@ -1,11 +1,11 @@
 import React, { useEffect, useRef } from 'react';
 import { Plus, RotateCcw, Trash2, Users, X } from 'lucide-react';
 import type { Team } from '../types';
-import { TEAM_PRESETS } from '../data/gamesMeta';
 
 interface TeamManagerModalProps {
   open: boolean;
   teams: Team[];
+  teamPresets: Array<{ name: string; color: string; emoji: string }>;
   onClose: () => void;
   onUpdateTeams: (teams: Team[]) => void;
   onResetScores: () => void;
@@ -29,6 +29,7 @@ const COLOR_OPTIONS = [
 export const TeamManagerModal: React.FC<TeamManagerModalProps> = ({
   open,
   teams,
+  teamPresets,
   onClose,
   onUpdateTeams,
   onResetScores,
@@ -77,12 +78,12 @@ export const TeamManagerModal: React.FC<TeamManagerModalProps> = ({
     const newId = `team-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     lastAddedIdRef.current = newId;
 
-    if (teams.length < TEAM_PRESETS.length) {
+    if (teams.length < teamPresets.length) {
       // Pick the first predefined team not already used, or by index up to 10
       const existingNames = new Set(teams.map((t) => t.name.trim().toLowerCase()));
       const unusedPreset =
-        TEAM_PRESETS.find((p) => !existingNames.has(p.name.toLowerCase())) ??
-        TEAM_PRESETS[teams.length];
+        teamPresets.find((p) => !existingNames.has(p.name.toLowerCase())) ??
+        teamPresets[teams.length];
       const newTeam: Team = {
         id: newId,
         name: unusedPreset.name,
@@ -197,8 +198,8 @@ export const TeamManagerModal: React.FC<TeamManagerModalProps> = ({
             className="flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-sm font-bold text-emerald-800 transition hover:bg-emerald-100 dark:border-emerald-400/30 dark:bg-emerald-500/15 dark:text-emerald-200 dark:hover:bg-emerald-500/25 cursor-pointer"
           >
             <Plus className="h-4 w-4" />
-            {teams.length < TEAM_PRESETS.length
-              ? `Añadir equipo (${teams.length}/${TEAM_PRESETS.length} predefinidos)`
+            {teams.length < teamPresets.length
+              ? `Añadir equipo (${teams.length}/${teamPresets.length} predefinidos)`
               : `Añadir equipo libre (${teams.length + 1}.º)`}
           </button>
 
