@@ -33,25 +33,30 @@ interface RuletaGameProps {
 interface WheelWedge {
   label: string;
   short: string;
-  type: 'points' | 'double' | 'angel' | 'quiebra' | 'lose';
+  type: 'points' | 'boost' | 'angel' | 'quiebra' | 'lose';
   value: number;
   color: string;
   textColor: string;
 }
 
+const MAX_PANEL_POT = 400; // Tope máximo por panel para mantener siempre la emoción y competencia
+const MIN_SOLVE_AWARD = 120;
+const SOLVE_BONUS = 60;
+const VOWEL_COST = 20;
+
 const WEDGES: WheelWedge[] = [
-  { label: '+100 pts', short: '100', type: 'points', value: 100, color: '#2563EB', textColor: '#FFFFFF' },
-  { label: '+200 pts', short: '200', type: 'points', value: 200, color: '#10B981', textColor: '#052E16' },
+  { label: '+20 pts/letra', short: '20', type: 'points', value: 20, color: '#2563EB', textColor: '#FFFFFF' },
+  { label: '+40 pts/letra', short: '40', type: 'points', value: 40, color: '#10B981', textColor: '#052E16' },
   { label: '¡HERODES! Quiebra', short: 'QUIEBRA', type: 'quiebra', value: 0, color: '#1E293B', textColor: '#F43F5E' },
-  { label: '+150 pts', short: '150', type: 'points', value: 150, color: '#F59E0B', textColor: '#1E1B4B' },
-  { label: 'x2 BOTE', short: 'x2', type: 'double', value: 100, color: '#9333EA', textColor: '#FFFFFF' },
-  { label: '+100 pts', short: '100', type: 'points', value: 100, color: '#0EA5E9', textColor: '#082F49' },
+  { label: '+30 pts/letra', short: '30', type: 'points', value: 30, color: '#F59E0B', textColor: '#1E1B4B' },
+  { label: '+50% BOTE (máx +80)', short: '+50%', type: 'boost', value: 30, color: '#9333EA', textColor: '#FFFFFF' },
+  { label: '+20 pts/letra', short: '20', type: 'points', value: 20, color: '#0EA5E9', textColor: '#082F49' },
   { label: 'PIERDE TURNO', short: 'PIERDE', type: 'lose', value: 0, color: '#E11D48', textColor: '#FFFFFF' },
-  { label: '+300 pts', short: '300', type: 'points', value: 300, color: '#EAB308', textColor: '#1E1B4B' },
-  { label: 'COMODÍN ÁNGEL', short: 'ÁNGEL', type: 'angel', value: 150, color: '#EC4899', textColor: '#FFFFFF' },
-  { label: '+150 pts', short: '150', type: 'points', value: 150, color: '#14B8A6', textColor: '#042F2E' },
-  { label: '+500 ESTRELLA', short: '500 ⭐', type: 'points', value: 500, color: '#FACC15', textColor: '#0F172A' },
-  { label: '+250 pts', short: '250', type: 'points', value: 250, color: '#6366F1', textColor: '#FFFFFF' },
+  { label: '+60 pts/letra', short: '60', type: 'points', value: 60, color: '#EAB308', textColor: '#1E1B4B' },
+  { label: 'COMODÍN ÁNGEL (+30)', short: 'ÁNGEL', type: 'angel', value: 30, color: '#EC4899', textColor: '#FFFFFF' },
+  { label: '+30 pts/letra', short: '30', type: 'points', value: 30, color: '#14B8A6', textColor: '#042F2E' },
+  { label: '+80 ESTRELLA ⭐', short: '80 ⭐', type: 'points', value: 80, color: '#FACC15', textColor: '#0F172A' },
+  { label: '+50 pts/letra', short: '50', type: 'points', value: 50, color: '#6366F1', textColor: '#FFFFFF' },
 ];
 
 const CONSONANTS = ['B', 'C', 'D', 'F', 'G', 'H', 'J', 'L', 'M', 'N', 'Ñ', 'P', 'Q', 'R', 'S', 'T', 'V', 'X', 'Y', 'Z'];
@@ -131,9 +136,9 @@ export const RuletaGame: React.FC<RuletaGameProps> = ({
     if (solved) return;
     setSolved(true);
     setCanPickConsonant(false);
-    const totalAward = Math.max(250, roundPot + 150);
+    const totalAward = Math.min(MAX_PANEL_POT, Math.max(MIN_SOLVE_AWARD, roundPot + SOLVE_BONUS));
     onAwardPoints(activeTeam.id, totalAward);
-    setStatusMsg(`¡PANEL RESUELTO! ${activeTeam.name} se lleva +${totalAward} pts.`);
+    setStatusMsg(`¡PANEL RESUELTO! ${activeTeam.name} se lleva +${totalAward} pts (máx. ${MAX_PANEL_POT}).`);
     audio.correct();
     confetti({
       particleCount: 110,
@@ -198,11 +203,11 @@ export const RuletaGame: React.FC<RuletaGameProps> = ({
       } else if (landed.type === 'angel') {
         setAngelShield(true);
         setCanPickConsonant(true);
-        setStatusMsg('👼 ¡COMODÍN DEL ÁNGEL! Escudo anti-Quiebra activado + elige consonante (+150/letra).');
+        setStatusMsg('👼 ¡COMODÍN DEL ÁNGEL! Escudo anti-Quiebra activado + elige consonante (+30/letra).');
         audio.correct();
-      } else if (landed.type === 'double') {
+      } else if (landed.type === 'boost') {
         setCanPickConsonant(true);
-        setStatusMsg('✨ ¡x2 BOTE! Si aciertas una consonante, duplicas tu bote del panel.');
+        setStatusMsg('✨ ¡+50% BOTE (máx +80)! Si aciertas consonante, impulsas tu bote del panel.');
         audio.correct();
       } else {
         setCanPickConsonant(true);
@@ -215,7 +220,7 @@ export const RuletaGame: React.FC<RuletaGameProps> = ({
     (letter: string, isVowel: boolean) => {
       if (solved || spinning || guessedLetters.includes(letter)) return;
       if (!isVowel && !canPickConsonant) return;
-      if (isVowel && roundPot < 50) return;
+      if (isVowel && roundPot < VOWEL_COST) return;
 
       const updated = [...guessedLetters, letter];
       setGuessedLetters(updated);
@@ -224,30 +229,37 @@ export const RuletaGame: React.FC<RuletaGameProps> = ({
         .split('')
         .filter((ch) => normalizeChar(ch) === letter).length;
 
-      if (isVowel) {
-        setRoundPot((p) => Math.max(0, p - 50));
-      }
+      let nextPot = isVowel ? Math.max(0, roundPot - VOWEL_COST) : roundPot;
 
       if (count > 0) {
         audio.correct();
         if (!isVowel && currentWedge) {
-          if (currentWedge.type === 'double') {
-            setRoundPot((p) => (p === 0 ? 200 * count : p * 2));
+          if (currentWedge.type === 'boost') {
+            const extra =
+              nextPot === 0
+                ? currentWedge.value * count
+                : Math.min(80, Math.round(nextPot * 0.5));
+            nextPot = Math.min(MAX_PANEL_POT, nextPot + extra);
           } else {
-            setRoundPot((p) => p + currentWedge.value * count);
+            nextPot = Math.min(MAX_PANEL_POT, nextPot + currentWedge.value * count);
           }
           setCanPickConsonant(false);
         }
+        setRoundPot(nextPot);
+        const capNotice =
+          nextPot >= MAX_PANEL_POT ? ` ¡Bote al tope (${MAX_PANEL_POT} pts), resuelve ya!` : '';
         setStatusMsg(
-          `✅ ¡Hay ${count} «${letter}»! Puedes volver a girar, comprar vocal o resolver.`
+          `✅ ¡Hay ${count} «${letter}»!${capNotice || ' Puedes volver a girar, comprar vocal o resolver.'}`
         );
         if (checkAllRevealed(updated)) {
           setSolved(true);
-          const bonus = roundPot + 150;
-          onAwardPoints(activeTeam.id, bonus);
+          const finalAward = Math.min(MAX_PANEL_POT, Math.max(MIN_SOLVE_AWARD, nextPot + SOLVE_BONUS));
+          onAwardPoints(activeTeam.id, finalAward);
+          setStatusMsg(`¡PANEL COMPLETADO! ${activeTeam.name} suma +${finalAward} pts.`);
           confetti({ particleCount: 90, spread: 80, origin: { y: 0.6 } });
         }
       } else {
+        setRoundPot(nextPot);
         audio.wrong();
         setCanPickConsonant(false);
         if (angelShield) {
@@ -269,6 +281,7 @@ export const RuletaGame: React.FC<RuletaGameProps> = ({
       currentWedge,
       checkAllRevealed,
       activeTeam.id,
+      activeTeam.name,
       onAwardPoints,
       angelShield,
       onNextTeam,
@@ -387,7 +400,11 @@ export const RuletaGame: React.FC<RuletaGameProps> = ({
         <div className="studio-card flex flex-col items-center justify-between rounded-3xl p-5 xl:col-span-4">
           <div className="flex w-full items-center justify-between gap-2">
             <div className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-extrabold text-amber-800 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-300">
-              Bote panel: <span className="font-mono-num text-base text-slate-900 dark:text-white">{roundPot}</span> pts
+              Bote panel:{' '}
+              <span className="font-mono-num text-base text-slate-900 dark:text-white">
+                {roundPot}
+              </span>{' '}
+              <span className="text-[11px] font-bold opacity-75">/ {MAX_PANEL_POT} máx.</span>
             </div>
             {angelShield && (
               <span className="inline-flex items-center gap-1 rounded-xl bg-pink-100 px-2.5 py-1 text-xs font-extrabold text-pink-800 ring-1 ring-pink-300 dark:bg-pink-500/20 dark:text-pink-200 dark:ring-pink-400/40">
@@ -564,11 +581,11 @@ export const RuletaGame: React.FC<RuletaGameProps> = ({
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 dark:border-white/10">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-300">
-                  Comprar vocal (50 pts):
+                  Comprar vocal ({VOWEL_COST} pts):
                 </span>
                 {VOWELS.map((v) => {
                   const used = guessedLetters.includes(v);
-                  const canBuy = !used && roundPot >= 50 && !solved && !spinning;
+                  const canBuy = !used && roundPot >= VOWEL_COST && !solved && !spinning;
                   return (
                     <button
                       key={v}
